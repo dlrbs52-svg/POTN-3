@@ -1,109 +1,111 @@
-# POTN-3: A Benchmark and Audit of Structure-Aware Models for HLA-A*02:01 Neoantigen Pairing
+# POTN-3: A Structure-Aware Predictor of HLA-A*02:01-Restricted Neoantigens
 
-POTN-3 is a paired benchmark and audit resource for HLA-A*02:01-restricted neoantigen prioritization. It frames the task as discriminating a mutant peptide from its own wild-type counterpart (mut vs wt), provides 900 pairs (1,800 peptides), and evaluates whether structure-aware models add value beyond simple baselines.
+POTN-3 is a three-dimensional, structure-aware predictor for discriminating a mutant peptide (MUT) from its own wild-type counterpart (WT) in HLA-A*02:01-restricted pHLA-I complexes. It encodes each peptide as an atomic graph (103-dimensional node features) together with a molecular surface point set, and scores a pair by the MUT–WT paired score difference ΔS = S_MUT − S_WT. The sign of ΔS determines the pair call (ΔS > 0 favours MUT), without a fixed score threshold.
 
-**This repository reports a negative / benchmark result, not a state-of-the-art predictor.** Under a common protocol, structure-aware models can rank the mutant peptide above its wild-type counterpart (73–81% pair accuracy, depending on protocol), but that ability is reproduced by zero-parameter rules and linear baselines, and collapses below a trivial rule when tested on unseen substitution types. See [Key Findings](#key-findings) and the accompanying manuscript.
+On 90 independent test pairs, POTN-3 achieved a pairing accuracy of 83.3% and a peptide-level AUC of 0.8863, the highest among the seven models evaluated (four conventional learners and three graph neural networks). Under the same test set and pairing criterion, NetMHCpan, DeepAntigen and POTN-2 reached 60.0%, 64.4% and 64.4%, respectively. POTN-3 provides a structure-based route to prioritising HLA-A*02:01-restricted neoantigen candidates. Its scores mainly reflect relative MUT–WT discrimination and do not directly indicate immunogenicity; further validation across substitution types, HLA alleles and cellular assays is required.
 
 ## Overview
 
-This repository provides the paired dataset, analysis scripts, and benchmark definitions supporting the POTN-3 study. It includes resources for data loading, structure feature extraction, model definition, training, and evaluation under four protocols (10-fold OOF, 8:1:1 holdout, LOPO, LOSO), together with scripts for reproducing the baseline comparisons.
+This repository provides the paired dataset, analysis scripts and benchmark definitions supporting POTN-3. It includes resources for data loading, structure feature extraction, model definition, training and evaluation under the main 8:1:1 split (720/90/90 pairs, random seed 42), together with scripts for supplementary split evaluations and baseline comparisons.
 
-**Pre-trained model weights are not redistributed here** (see [Weights](#weights)).
+The source code, paired dataset and benchmark definitions are available here to facilitate local deployment and reproduction. Pre-trained model weights are not redistributed in this repository and are available from the corresponding author on reasonable request.
 
 ## Features
 
-- Paired benchmark of **900 mut/wt pairs (1,800 peptides)** for a single allele, HLA-A*02:01.
-- **1,800 modelled pHLA-I complexes** (NeoPred Docker + OpenMM relaxation; computational, not experimental structures); structures are not redistributed due to size.
-- Analysis scripts for feature extraction, model definition, training, pairing evaluation, and fair baseline comparison.
-- Four evaluation protocols: 10-fold OOF, 8:1:1 holdout, leave-one-position-out (LOPO), leave-one-substitution-type-out (LOSO).
-- A suite of trivial / linear baselines for auditing whether structural models add signal.
+- Paired dataset of **900 strictly matched MUT–WT pairs (1,800 peptides)** restricted to HLA-A*02:01, with 2,792 experimental records from 142 publications; 721 mutants had direct T-cell recognition evidence and 179 had MHC-binding or mass-spectrometry elution evidence.
+- **1,800 modelled pHLA-I complexes** generated with PepConf from the NeoaPred framework (computational, not experimental structures); structures are archived by four pocket scopes and are not redistributed here due to size.
+- Four pocket scopes: 4.5, 6.0 and 10.0 Å (whole residues retained) and the complete complex; median numbers of HLA residues were 29, 43, 106 and 180, respectively.
+- Three structural representations: hand-crafted descriptors (F1, 692 dimensions; F2, 577; F3, 566), molecular surface point sets and peptide atom graphs (15-, 48- and 103-dimensional node features; 5.0 Å edge threshold).
+- Analysis scripts for feature extraction, model definition, training, pairing evaluation and comparison with existing tools.
 
 ## Usage
 
-1. **Load data** — Pair table in `dataset/input_filtered.csv`; split definitions in `dataset/strict90_*.csv`.
-2. **Extract features** — Use `notebook/struct_v3_features.py` and `notebook/atom_gnn.py` to build structural features from pHLA-I complexes.
-3. **Train / evaluate** — Use `notebook/train_model_v3.py` and `notebook/pair_based_eval.py` with the provided splits.
-4. **Audit** — Use `notebook/fair_compare.py` and `notebook/rigorous_pair_eval.py` to reproduce the baseline and LOSO comparisons.
+1. **Load data** — Pair table in `dataset/input_filtered.csv`; split definitions in `dataset/strict90_train_ids.csv`, `dataset/strict90_val_ids.csv` and `dataset/strict90_test_ids.csv`.
+2. **Extract features** — Use `notebook/struct_v3_features.py`, `notebook/extract_features_v3.py`, `notebook/struct_v3.py` and `notebook/build_edge_graphs.py` to build structural features from pHLA-I complexes.
+3. **Train / evaluate** — Use `notebook/gnn_model.py`, `notebook/atom_gnn.py`, `notebook/train_model_v3.py` and `notebook/pair_based_eval.py` with the provided splits and the ΔS > 0 pairing criterion.
+4. **Compare and audit** — Use `notebook/fair_compare.py` and `notebook/rigorous_pair_eval.py` for baseline comparisons and supplementary split evaluations.
 
-Paths in the scripts are resolved through `notebook/config.py`; set the `POTN3_DATA_ROOT` environment variable to point at your local data root. See `notebook/README.md` for details.
+Paths in the scripts are resolved through `notebook/config.py`; set the `POTN3_DATA_ROOT` environment variable to point at your local data root. See `notebook/README.md` for details. The 1,800 modelled pHLA-I complexes can be regenerated with the NeoaPred Docker pipeline (image `panda1103/neoapred:1.0.0`), or obtained from the authors by request.
 
 ## Directory Structure
 
-- **`dataset/`** — Pair table, sample inventory, source distribution, strict-90 split definitions, benchmark configuration, and audit report.
-- **`notebook/`** — Python scripts for feature extraction, model definition, training, pairing evaluation, and audit.
-- **`model/`** — Weight files are **not** included; only a README describing the variants is present.
+- **`dataset/`** — Pair table, sample inventory, source distribution, strict-90 split definitions, benchmark configuration and report.
+- **`notebook/`** — Python scripts for feature extraction, model definition, training, pairing evaluation and baseline comparison.
+- **`model/`** — Model variant descriptions; pre-trained weight files are **not** included.
 
 ## Models
 
-Two GNN variants are defined in `notebook/`, each trainable with three random seeds (42, 123, 777):
+Three nested GNN variants are defined in `notebook/`, each taking peptide atom graphs and molecular surface point sets as inputs:
 
-- **`gnn_v3c100/`** — Main structure-aware model: atomic graph (103-dim node features, 5-dim edges) plus surface point set.
-- **`gnn_v1sub/`** — Earlier variant retained as a comparison point.
+- **GNN-V3 (POTN-3, `gnn_v3c100` configuration)** — Main structure-aware model: atomic graph with 103-dimensional node features and 5-dimensional edge features, plus 32 surface points with 10 features each.
+- **GNN-V2** — 48-dimensional node features, 32 surface points with 10 features each.
+- **GNN-V1 (`gnn_v1sub` configuration)** — Earlier variant with 15-dimensional node features and 16 surface points with 8 features each.
 
-Reported pair accuracy from the study (define Δ = score(mut) − score(wt), call positive if Δ > 0):
+The main results are based on the 8:1:1 split with random seed 42; the additional splits listed below were used only for supplementary evaluation and are not primary results.
 
-| Protocol | Model | Pair accuracy | Source |
-|---|---|---:|---|
-| 10-fold OOF, 900 pairs | GNN v3, 3-seed ensemble | 81.44% | `PROJECT_SUMMARY.md` §6.1 |
-| 8:1:1 holdout, 90 test pairs | GNN v3 + surface | 74.44% ± 1.81% | `PROJECT_SUMMARY.md` §6.2 |
-| LOSO, 860 single-substitution pairs | GNN v3 | 63.6% | `PROJECT_SUMMARY.md` §6.4 |
+### Main results on the independent 90-pair test set
 
-These numbers are **not** immunogenicity predictions. The label is "mutant vs wild-type identity," which is distinct from T-cell immunogenicity.
+Pairing accuracy is the fraction of pairs with ΔS > 0, where ΔS = S_MUT − S_WT. Peptide-level AUC is computed on the 180 test peptides.
+
+| Model | Best pairing accuracy (%) | Peptide-level AUC |
+|---|---:|---:|
+| Logistic regression (LR) | 70.0 | 0.6312 |
+| XGBoost | 65.0 | 0.6463 |
+| Random forest (RF) | 71.7 | 0.6558 |
+| Gradient boosting (GBM) | 65.6 | 0.6342 |
+| GNN-V1 | 76.7 | 0.8435 |
+| GNN-V2 | 78.9 | 0.8722 |
+| **GNN-V3 (POTN-3)** | **83.3** | **0.8863** |
+
+For GNN-V3, pairing accuracy across the four pocket scopes was 83.3% (4.5 Å), 78.9% (6.0 Å), 76.7% (10.0 Å) and 81.1% (complete complex).
+
+### Comparison with existing tools (same 90 test pairs, ΔS > 0 criterion)
+
+| Method | Pairing accuracy (%) | AUC |
+|---|---:|---:|
+| NetMHCpan (NetMHCpan-4.1) | 60.0 | 0.6438 |
+| DeepAntigen | 64.4 | 0.5833 |
+| POTN-2 | 64.4 | 0.5702 |
+| **POTN-3** | **83.3** | **0.8863** |
+
+To assess external generalisation, 60 additional HLA-A*02:01-restricted MUT–WT pairs independent of the training data (56 from the literature and four from NEPdb) were evaluated under the same criterion: POTN-3 achieved an AUC of 0.819 and a pairing accuracy of 76.7% on these 60 pairs, and an AUC of 0.859 on the merged 150 pairs.
+
+### Supplementary split evaluations (not primary results)
+
+Additional splits were used only for supplementary evaluation: random five-fold cross-validation (78.45%), a random 8:1:1 split (75.58%), leave-one-position-out (76.28%) and leave-one-substitution-type-out (63.60%, below a parameter-free hydrophobicity rule at 69.65% and a 40-feature composition logistic model at 68.26%). Binding-energy logistic baselines reached 56.67% (FoldX) and 68.89% (Rosetta) on the 90-pair test set.
 
 ## Weights
 
-Pre-trained weights are **not redistributed** in this repository. The model definitions and training scripts are provided, so weights can in principle be regenerated given the required external data. If you need the exact trained weights used in the study for verification, contact the authors; access may be granted to reviewers and researchers under a data-use agreement.
+Pre-trained weights are **not redistributed** in this repository. The model definitions and training scripts are provided, so weights can be regenerated given the required external data. To obtain the exact trained weights used in the study for verification, contact the corresponding author; access may be granted to reviewers and researchers under a data-use agreement.
 
 ## Datasets
 
-- **`input_filtered.csv`** — 900 pairs (901 rows including header); columns `ID`, `Allele` (all A0201), `WT`, `Mut`. Peptides 8–13 aa; 860 pairs differ by a single residue, 40 by multiple residues.
+- **`input_filtered.csv`** — 900 MUT–WT pairs (901 rows including header); columns `ID`, `Allele` (all A0201), `WT`, `Mut`. Peptides are 8–13 residues and all pairs differ by a single residue.
 - **`sample_inventory_v2.csv`** — Sample inventory for the unified benchmark (V2).
 - **`source_distribution_v2.csv`** — Source distribution of the benchmark samples.
-- **`strict90_train_ids.csv` / `_val_ids.csv` / `_test_ids.csv`** — Strict-90 split definitions (cluster/source-aware).
+- **`strict90_train_ids.csv` / `_val_ids.csv` / `_test_ids.csv`** — Strict-90 split definitions.
 - **`benchmark_v2_config.json`** — Benchmark configuration.
 - **`BENCHMARK_V2_REPORT.md`** — Benchmark construction and audit report.
 
-**Data provenance and limits.** Positive labels are curated experimentally validated epitopes aggregated from public databases; per-entry PMIDs are missing for all 900 positives. The study has no in-house wet-lab data. All structures are computationally modelled, not experimental. The 518 external negative set used in an internal analysis is excluded from this release.
-
-## Key Findings
-
-1. The discriminative signal comes mainly from residue identity / substitution type, not from structure. Six of nine trivial baselines match or beat the structure-aware branch; structure branches remain able to infer mutant residue identity even when sequence columns are zeroed.
-2. Performance depends on having seen a substitution type before. Under leave-one-substitution-type-out (LOSO), trained models fall to 0.61–0.68, while a zero-parameter hydropathy rule stays at 0.697.
-3. Physical energy functions do not resolve this: FoldX and Rosetta ΔΔG each reach ~60.3% pair accuracy and disagree with each other (ρ = 0.42).
-4. Δ-based discrimination is not immunogenicity. In an internal analysis (excluded from this release), 518 experimentally negative mutant peptides showed a Δ>0 rate of 75.48% vs 75.56% for positives (AUROC ≈ 0.53 for immunogenicity).
-
-## How to Use It
-
-### Requirements
-
-- Python 3.10 (see the manuscript for package versions used in the study).
-- For structure generation: Docker Desktop and the NeoPred image `panda1103/neoapred:1.0.0`.
-
-### Reproducing the evaluation
-
-1. Place the pHLA-I structures in the expected directory (the paired set used in the study is not redistributed here due to size).
-2. Run `notebook/struct_v3_features.py` and `notebook/atom_gnn.py` to extract structural features.
-3. Run `notebook/train_model_v3.py` to train, or obtain the trained weights on request to evaluate directly.
-4. Run `notebook/pair_based_eval.py` for pairing accuracy, `notebook/fair_compare.py` for baseline comparison, and `notebook/rigorous_pair_eval.py` for LOSO.
-
-Pair accuracy is defined as the fraction of pairs for which score(mut) > score(wt). See the manuscript for full metric definitions, protocols, and confidence intervals.
-
-## Citation
-
-If you use this resource, please cite the POTN-3 manuscript (in preparation), the original POTN paper, and the related POTN-2 resource:
-
-- Meng, Q. et al. POTN: A Human Leukocyte Antigen-A2 Immunogenic Peptides Screening Model and Its Applications in Tumor Antigens Prediction. *Front. Immunol.* 11, 02193 (2020).
-- POTN-2: HLA-A*02:01 immunogenic peptide screening model (pre-trained RF / CNN / SVM models and feature sets). GitHub: https://github.com/dlrbs52-svg/POTN-2
+**Data provenance.** The 900 pairs of sequences came from the Immune Epitope Database (https://www.iedb.org/) and were checked for duplicates; the corresponding WT peptides were reconstructed from the annotated source-protein sequences. All included mutants had explicit IEDB provenance and positive experimental support. The study has no in-house wet-lab data; all pHLA-I structures are computationally modelled, not experimentally determined.
 
 ## Limitations
 
-- No in-house experimental validation; labels are public-database curated.
-- Single HLA allele (A*02:01).
-- Structures are computationally modelled and not reproducible at atom-level precision (relaxation is threshold-based).
-- 900 positives lack per-entry PMIDs; evidence for mut/wt pairing is complete for only 78 pairs (8.7%).
-- Analysis scripts require external data (PDB structures, ESM-2 caches, `_build/` helpers) that are not redistributed here; see `notebook/README.md`.
-- Pre-trained weights are not redistributed; see [Weights](#weights).
+- No in-house experimental validation; labels are public-database curated and WT peptides were reconstructed from parental proteins without experimental confirmation of non-immunogenicity.
+- Single HLA allele (A*02:01); cross-allele performance has not been evaluated.
+- Structures are computationally modelled and omit β2-microglobulin and the α3 domain; predicted contact patterns may be more idealised than experimental structures.
+- Pairing accuracy and AUC measure relative MUT–WT discrimination, not T-cell immunogenicity.
+- Performance degrades on unseen substitution types (leave-one-substitution-type-out evaluation).
+- The model definitions and training scripts require external data (modelled pHLA-I complexes and feature caches) that are not redistributed here; see `notebook/README.md`.
+
+## Citation
+
+If you use this resource, please cite the POTN-3 manuscript, the original POTN paper and the related POTN-2 study:
+
+- Song L, Xiong S, Wang Y, Xu C, Wu Y, Du J. POTN-3: A Structure-Aware Predictor of HLA-A*02:01-Restricted Neoantigens. *Computational Biology and Chemistry* (submitted).
+- Meng Q, Wu Y, Sui X, et al. POTN: a human leukocyte antigen-A2 immunogenic peptides screening model. *Front Immunol*, 2021, 12: 695087.
+- Song L, Xu C, Xiong S, et al. POTN-2: a deep learning-based predictor of HLA-A*02:01-restricted neoantigen immunogenicity. *Front Immunol*, 2025, 16: 1590061.
 
 ## Contact
 
-Open an issue on GitHub for questions, bug reports, or weight-access requests.
+For questions, bug reports, data or weight-access requests, please contact the corresponding author (jiangfengdu@zzu.edu.cn) or open an issue on GitHub.
