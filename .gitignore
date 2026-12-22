@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Environments
+.env
+venv/
+env/
+.venv/
+
+# Model weights — core asset, not redistributed (kept locally only)
+*.pt
+
+# Data / structures (too large for GitHub; regenerate per README)
+PDB/
+PDB_neg518/
+Pocket*/
+esm2_cache/
+*.npy
+*.pdb
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
